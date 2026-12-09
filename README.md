@@ -1,8 +1,18 @@
 # gen-og-img
 
-Generate customizable Open Graph images with Bun, Bun.WebView, and Bun.Image.
-
 ![og](./docs/og.png)
+
+```bash
+bun run gen-og "gen-og-img" \
+  --subtitle "Generate customizable Open Graph images with Bun, Bun.WebView, and Bun.Image" \
+  --domain https://github.com/loclv/gen-og-img \
+  --template editorial \
+  --output logo.png
+```
+
+![logo](./docs/logo.png)
+
+Generate customizable Open Graph images with Bun, Bun.WebView, and Bun.Image.
 
 ## Install
 

@@ -1,0 +1,70 @@
+# gen-og-img
+
+Generate customizable Open Graph images with Bun, Satori, and Resvg.
+
+## Install
+
+```bash
+bun install
+```
+
+## Usage
+
+```bash
+bun run gen-og -- "Your Title" --subtitle "Supporting text" --domain example.com
+```
+
+Or run the file directly:
+
+```bash
+bun run index.ts --help
+./index.ts "Your Title" --template minimal -o public/og.png
+```
+
+## Options
+
+| Option | Description |
+|---|---|
+| `--title <text>` | OG title. A positional title also works. |
+| `--subtitle <text>` | Supporting text below the title. |
+| `--domain <text>` | Domain or label shown in the image. |
+| `--template <name>` | `ornate`, `minimal`, or `editorial`. Default: `ornate`. |
+| `--font <name>` | Google Font family. Default: `Montserrat`. |
+| `--width <px>` / `--height <px>` | Output dimensions. Default: `1200x630`. |
+| `--accent <color>` | Accent color. Default: `#dfb77c`. |
+| `--background <color>` | Background color. Default: `#090f1d`. |
+| `--highlight <color>` | Ornate radial highlight. Default: `#182642`. |
+| `--text <color>` / `--muted <color>` | Title and subtitle colors. |
+| `--logo <path\|url>` | Logo image: SVG, PNG, JPG, WEBP, GIF, AVIF, or URL. |
+| `--no-logo` | Do not render a logo. |
+| `--no-frame` | Disable ornate frame/corners. |
+| `--output <path>` / `-o` | Output file. Use `.png` or `.svg`. Default: `public/og.png`. |
+
+## Examples
+
+```bash
+# Default ornate OG image
+bun run gen-og
+
+# Minimal custom brand image
+bun run gen-og "Launch Day" \
+  --template minimal \
+  --accent "#7dd3fc" \
+  --background "#0b1020" \
+  --domain example.com \
+  -o public/og.png
+
+# Editorial layout with logo and SVG output
+bun run gen-og "Big Announcement" \
+  --template editorial \
+  --logo ./brand/logo.svg \
+  --output og.svg
+```
+
+If `public/logo/SVG/2.svg` exists, it is used automatically as the default logo. Pass `--no-logo` to disable it or `--logo <path>` to override it.
+
+## Checks
+
+```bash
+bun run typecheck
+```

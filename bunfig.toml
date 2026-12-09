@@ -1,0 +1,31 @@
+# Top-level runtime options (apply to scripts & tests)
+# smol = true if you run memory-constrained scripts or CLI tasks.
+smol = false
+logLevel = "warn"
+# preload = ["./scripts/setup.ts"]
+# Disable automatic .env file loading
+env = false
+
+[run]
+# defaults: shell = "bun" uses Bun's cross-platform shell for script commands,
+# bun = true forces bun instead of node when invoking binaries/scripts,
+shell = "bun"
+bun = true
+# Cleaner logs: Set silent = true if you want scripts to run quietly
+# without extra runner noise, or adjust elide-lines to trim long output blocks.
+silent = false
+elide-lines = 10
+# and noOrphans = true helps clean up child processes when a script exits.
+noOrphans = true
+
+[fmt]
+useTabs = true
+ignorePatterns = [".agents/**/*"]
+
+[install]
+globalStore = true
+linker = "isolated"
+# Only install package versions published at least 3 days ago
+minimumReleaseAge = 259200
+# Every version of @types/bun, bypass the 3-day minimum age requirement
+minimumReleaseAgeExcludes = ["@types/bun"]

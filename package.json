@@ -1,0 +1,24 @@
+{
+	"name": "gen-og-img",
+	"version": "0.1.0",
+	"module": "index.ts",
+	"type": "module",
+	"private": true,
+	"bin": {
+		"gen-og": "./index.ts"
+	},
+	"scripts": {
+		"gen-og": "bun run index.ts",
+		"typecheck": "bun check"
+	},
+	"devDependencies": {
+		"@types/bun": "latest"
+	},
+	"peerDependencies": {
+		"typescript": "^7"
+	},
+	"dependencies": {
+		"@resvg/resvg-js": "^2.6.2",
+		"satori": "^0.64.3"
+	}
+}

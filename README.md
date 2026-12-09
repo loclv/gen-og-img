@@ -1,6 +1,6 @@
 # gen-og-img
 
-Generate customizable Open Graph images with Bun, Satori, and Resvg.
+Generate customizable Open Graph images with Bun, Bun.WebView, and Bun.Image.
 
 ## Install
 
@@ -38,7 +38,7 @@ bun run index.ts --help
 | `--logo <path\|url>` | Logo image: SVG, PNG, JPG, WEBP, GIF, AVIF, or URL. |
 | `--no-logo` | Do not render a logo. |
 | `--no-frame` | Disable ornate frame/corners. |
-| `--output <path>` / `-o` | Output file. Use `.png` or `.svg`. Default: `public/og.png`. |
+| `--output <path>` / `-o` | Output file. Use `.png`. Default: `public/og.png`. |
 
 ## Examples
 
@@ -54,14 +54,16 @@ bun run gen-og "Launch Day" \
   --domain example.com \
   -o public/og.png
 
-# Editorial layout with logo and SVG output
+# Editorial layout with logo
 bun run gen-og "Big Announcement" \
   --template editorial \
   --logo ./brand/logo.svg \
-  --output og.svg
+  --output og.png
 ```
 
 If `public/logo/SVG/2.svg` exists, it is used automatically as the default logo. Pass `--no-logo` to disable it or `--logo <path>` to override it.
+
+The image is rendered by loading a generated HTML document into a headless `Bun.WebView` and capturing a screenshot, then encoding it through `Bun.Image`. Fonts are fetched from Google Fonts and inlined via `@font-face`.
 
 ## Checks
 

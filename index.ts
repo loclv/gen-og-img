@@ -1,22 +1,52 @@
 #!/usr/bin/env bun
-import satori from "satori";
-import { Resvg } from "@resvg/resvg-js";
-import {
-	createElement as h,
-	type FC,
-	type JSXElement,
-	type JSXNode,
-} from "satori/jsx";
 
-type OgProps = Record<string, unknown>;
-type OgNode = JSXElement<OgProps, string | FC<OgProps>>;
+type OgChild = string;
+
+function kebabCase(key: string): string {
+	return key.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
+}
+
+function cssStyle(style: Record<string, string | undefined>): string {
+	return Object.entries(style)
+		.filter(([, value]) => value !== undefined)
+		.map(([key, value]) => `${kebabCase(key)}: ${value}`)
+		.join("; ");
+}
+
+function escapeHtml(value: string): string {
+	return value
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;");
+}
+
+function text(value: string): string {
+	return escapeHtml(value);
+}
 
 function el(
 	type: string,
 	props: Record<string, unknown>,
-	...children: unknown[]
-): OgNode {
-	return h(type, props, ...(children as unknown as JSXNode[]));
+	...children: OgChild[]
+): string {
+	const { style, ...attributes } = props;
+	const styleObject =
+		typeof style === "object" && style !== null
+			? (style as Record<string, string | undefined>)
+			: undefined;
+	const styleAttr =
+		styleObject && Object.keys(styleObject).length > 0
+			? ` style="${cssStyle(styleObject)}"`
+			: "";
+	const attributeString = Object.entries(attributes)
+		.filter(([, value]) => value !== undefined)
+		.map(([key, value]) => `${kebabCase(key)}="${String(value)}"`)
+		.join(" ");
+	const content = children.join("");
+	const open = `<${type}${attributeString ? ` ${attributeString}` : ""}${styleAttr}>`;
+	const close = type === "img" ? "" : `</${type}>`;
+	return `${open}${content}${close}`;
 }
 
 const DEFAULTS = {
@@ -39,7 +69,6 @@ const DEFAULTS = {
 
 const TEMPLATES = ["ornate", "minimal", "editorial"] as const;
 type Template = (typeof TEMPLATES)[number];
-type OutputFormat = "png" | "svg";
 
 interface CliOptions {
 	title: string;
@@ -63,7 +92,6 @@ interface CliOptions {
 interface RenderOptions extends CliOptions {
 	logoDataUri: string | undefined;
 	outputPath: string;
-	format: OutputFormat;
 }
 
 function usage(): string {
@@ -89,13 +117,13 @@ Options:
   --logo <path|url>       Logo image (SVG, PNG, JPG, WEBP, GIF, AVIF)
   --no-logo               Do not render a logo
   --no-frame              Disable ornate frame/corners
-  --output <path>         Output file: .png or .svg (default: ${DEFAULTS.output})
+  --output <path>         Output file: .png (default: ${DEFAULTS.output})
   -h, --help              Show this help
 
 Examples:
   bun run index.ts "Launch Day" --subtitle "Now live" --domain example.com
   gen-og --template minimal --accent "#7dd3fc" --background "#0b1020" -o public/og.png
-  gen-og --template editorial --logo ./brand/logo.svg --output og.svg`;
+  gen-og --template editorial --logo ./brand/logo.svg --output og.png`;
 }
 
 function fail(message: string): never {
@@ -291,38 +319,62 @@ function parseCli(argv: string[]) {
 	};
 }
 
-async function fetchGoogleFontTTF(
+interface FontResource {
+	family: string;
+	weight: number;
+	style: "normal";
+	data: ArrayBuffer;
+	mimeType: string;
+	format: string;
+}
+
+async function fetchGoogleFont(
 	family: string,
 	weight: number,
-): Promise<ArrayBuffer> {
+): Promise<{ data: ArrayBuffer; mimeType: string; format: string }> {
 	const cssFamily = encodeURIComponent(family).replace(/%20/g, "+");
 	const cssUrl = `https://fonts.googleapis.com/css2?family=${cssFamily}:wght@${weight}&display=swap`;
 	const css = await fetch(cssUrl).then((response) => response.text());
-	const urls = [...css.matchAll(/src: url\((https:[^)]+\.ttf)\)/g)].map(
+	const urls = [...css.matchAll(/src: url\((https:[^)]+)\)/g)].map(
 		(match) => match[1],
 	);
 	const url = urls[0];
-	if (!url) throw new Error(`No TTF font found for ${family} ${weight}`);
+	if (!url) throw new Error(`No font found for ${family} ${weight}`);
 
 	const fontResponse = await fetch(url);
 	if (!fontResponse.ok) {
 		throw new Error(
-			`Failed to download font TTF: ${fontResponse.status} ${fontResponse.statusText}`,
+			`Failed to download font: ${fontResponse.status} ${fontResponse.statusText}`,
 		);
 	}
-	return await fontResponse.arrayBuffer();
+	const data = await fontResponse.arrayBuffer();
+	const mimeType = url.endsWith(".woff2") ? "font/woff2" : "font/ttf";
+	const format = mimeType === "font/woff2" ? "woff2" : "truetype";
+	return { data, mimeType, format };
 }
 
-async function loadFonts(fontFamily: string) {
+async function loadFonts(fontFamily: string): Promise<FontResource[]> {
 	const weights = [400, 700] as const;
-	return await Promise.all(
-		weights.map(async (weight) => ({
-			name: fontFamily,
-			data: await fetchGoogleFontTTF(fontFamily, weight),
-			weight,
-			style: "normal" as const,
-		})),
+	const fonts = await Promise.all(
+		weights.map(async (weight) => {
+			const { data, mimeType, format } =
+				await fetchGoogleFont(fontFamily, weight);
+			return {
+				family: fontFamily,
+				weight,
+				style: "normal" as const,
+				data,
+				mimeType,
+				format,
+			};
+		}),
 	);
+	return fonts;
+}
+
+function fontFaceCss(font: FontResource): string {
+	const dataUri = `data:${font.mimeType};base64,${Buffer.from(font.data).toString("base64")}`;
+	return `@font-face { font-family: '${font.family}'; font-style: ${font.style}; font-weight: ${font.weight}; font-display: swap; src: url('${dataUri}') format('${font.format}'); }`;
 }
 
 function extname(filePath: string): string {
@@ -395,11 +447,7 @@ async function loadLogo(
 			/\.st0\{fill:#203555;\}/g,
 			`.st0{fill:${accent};}`,
 		);
-		const resvg = new Resvg(recoloredSvg, {
-			fitTo: { mode: "width", value: 1200 },
-		});
-		const png = resvg.render().asPng();
-		return `data:image/png;base64,${Buffer.from(png).toString("base64")}`;
+		return `data:image/svg+xml;utf8,${encodeURIComponent(recoloredSvg)}`;
 	}
 
 	if (!binary) throw new Error("Logo could not be loaded");
@@ -423,9 +471,9 @@ async function resolveRenderOptions(
 	if (output === "-")
 		fail("stdout output is not supported; provide a file path");
 	const extension = extname(output).toLowerCase();
-	if (!extension) output += ".png";
-	else if (extension !== ".png" && extension !== ".svg") {
-		fail("output must use .png or .svg extension");
+	if (extension === "") output += ".png";
+	if (extname(output).toLowerCase() !== ".png") {
+		fail("output must use the .png extension");
 	}
 
 	const outputPath = output;
@@ -434,7 +482,6 @@ async function resolveRenderOptions(
 		...options,
 		logoDataUri,
 		outputPath,
-		format: extname(outputPath).toLowerCase() === ".svg" ? "svg" : "png",
 	};
 }
 
@@ -502,7 +549,7 @@ function domainPill(
 	domain: string,
 	options: RenderOptions,
 	fontSize = 16,
-): OgNode {
+): string {
 	return el(
 		"div",
 		{
@@ -520,20 +567,20 @@ function domainPill(
 			"span",
 			{
 				style: {
-					fontSize,
-					fontFamily: options.fontFamily,
-					fontWeight: 700,
+					fontSize: `${fontSize}px`,
+					fontFamily: `'${options.fontFamily}'`,
+					fontWeight: "700",
 					letterSpacing: "0.2em",
 					textTransform: "uppercase",
 					color: options.accent,
 				},
 			},
-			domain,
+			text(domain),
 		),
 	);
 }
 
-function divider(options: RenderOptions, width: number): OgNode {
+function divider(options: RenderOptions, width: number): string {
 	const gradient = withAlpha(options.accent, 0.7);
 	return el(
 		"div",
@@ -549,7 +596,7 @@ function divider(options: RenderOptions, width: number): OgNode {
 		},
 		el("div", {
 			style: {
-				flex: 1,
+				flex: "1",
 				height: "1px",
 				background: `linear-gradient(to right, transparent, ${gradient})`,
 			},
@@ -564,7 +611,7 @@ function divider(options: RenderOptions, width: number): OgNode {
 		}),
 		el("div", {
 			style: {
-				flex: 1,
+				flex: "1",
 				height: "1px",
 				background: `linear-gradient(to left, transparent, ${gradient})`,
 			},
@@ -576,7 +623,7 @@ function logoImage(
 	options: RenderOptions,
 	size: number,
 	marginBottom?: number,
-): OgNode | null {
+): string | null {
 	if (!options.logoDataUri) return null;
 	return el("img", {
 		src: options.logoDataUri,
@@ -591,7 +638,7 @@ function logoImage(
 	});
 }
 
-function buildOrnate(options: RenderOptions): OgNode {
+function buildOrnate(options: RenderOptions): string {
 	const padding = Math.max(
 		28,
 		Math.round(Math.min(options.width, options.height) * 0.064),
@@ -607,7 +654,7 @@ function buildOrnate(options: RenderOptions): OgNode {
 		15,
 		28,
 	);
-	const frameChildren: OgNode[] = [];
+	const frameChildren: string[] = [];
 
 	if (options.showFrame) {
 		const border = `1px solid ${withAlpha(options.accent, 0.4)}`;
@@ -683,7 +730,7 @@ function buildOrnate(options: RenderOptions): OgNode {
 		);
 	}
 
-	const coreChildren: OgNode[] = [];
+	const coreChildren: string[] = [];
 	const logo = logoImage(options, logoSize, 12);
 	if (logo) coreChildren.push(logo);
 	coreChildren.push(
@@ -691,17 +738,17 @@ function buildOrnate(options: RenderOptions): OgNode {
 			"div",
 			{
 				style: {
-					fontSize: titleSize,
-					fontFamily: options.fontFamily,
-					fontWeight: 700,
+					fontSize: `${titleSize}px`,
+					fontFamily: `'${options.fontFamily}'`,
+					fontWeight: "700",
 					color: options.text,
 					letterSpacing: "0.03em",
 					marginBottom: "14px",
-					lineHeight: 1.15,
+					lineHeight: "1.15",
 					textShadow: "0 3px 14px rgba(0, 0, 0, 0.7)",
 				},
 			},
-			options.title,
+			text(options.title),
 		),
 	);
 	if (options.subtitle) {
@@ -711,60 +758,62 @@ function buildOrnate(options: RenderOptions): OgNode {
 				"div",
 				{
 					style: {
-						fontSize: subtitleSize,
-						fontFamily: options.fontFamily,
-						fontWeight: 400,
+						fontSize: `${subtitleSize}px`,
+						fontFamily: `'${options.fontFamily}'`,
+						fontWeight: "400",
 						color: options.muted,
-						lineHeight: 1.4,
+						lineHeight: "1.4",
 						maxWidth: `${Math.round(options.width * 0.72)}px`,
 						marginBottom: "26px",
 						letterSpacing: "0.01em",
 						textShadow: "0 2px 8px rgba(0, 0, 0, 0.5)",
 					},
 				},
-				options.subtitle,
+				text(options.subtitle),
 			),
 		);
 	}
 	if (options.domain) coreChildren.push(domainPill(options.domain, options));
 
+	const content = el(
+		"div",
+		{
+			style: {
+				display: "flex",
+				flexDirection: "column",
+				alignItems: "center",
+				justifyContent: "center",
+				textAlign: "center",
+				maxWidth: `${Math.round(options.width * 0.82)}px`,
+			},
+		},
+		...coreChildren,
+	);
+
 	return el(
 		"div",
 		{
 			style: {
-				height: "100%",
-				width: "100%",
+				height: `${options.height}px`,
+				width: `${options.width}px`,
 				display: "flex",
 				flexDirection: "column",
 				alignItems: "center",
 				justifyContent: "center",
 				backgroundColor: options.background,
 				backgroundImage: backgroundImage(options),
-				fontFamily: options.fontFamily,
+				fontFamily: `'${options.fontFamily}'`,
 				position: "relative",
 				padding: `${padding}px`,
 				boxSizing: "border-box",
 			},
 		},
 		...frameChildren,
-		el(
-			"div",
-			{
-				style: {
-					display: "flex",
-					flexDirection: "column",
-					alignItems: "center",
-					justifyContent: "center",
-					textAlign: "center",
-					maxWidth: `${Math.round(options.width * 0.82)}px`,
-				},
-			},
-			...coreChildren,
-		),
+		content,
 	);
 }
 
-function buildMinimal(options: RenderOptions): OgNode {
+function buildMinimal(options: RenderOptions): string {
 	const padding = Math.max(48, Math.round(options.width * 0.05));
 	const logoSize = Math.round(options.width * 0.12);
 	const titleSize = fitFontSize(options.title, options.width * 0.058, 36, 84);
@@ -774,7 +823,7 @@ function buildMinimal(options: RenderOptions): OgNode {
 		16,
 		28,
 	);
-	const children: OgNode[] = [];
+	const children: string[] = [];
 	const logo = logoImage(options, logoSize, 28);
 	if (logo) children.push(logo);
 	children.push(
@@ -791,16 +840,16 @@ function buildMinimal(options: RenderOptions): OgNode {
 			"div",
 			{
 				style: {
-					fontSize: titleSize,
-					fontFamily: options.fontFamily,
-					fontWeight: 700,
+					fontSize: `${titleSize}px`,
+					fontFamily: `'${options.fontFamily}'`,
+					fontWeight: "700",
 					color: options.text,
 					letterSpacing: "-0.02em",
-					lineHeight: 1.08,
+					lineHeight: "1.08",
 					textAlign: "center",
 				},
 			},
-			options.title,
+			text(options.title),
 		),
 	);
 	if (options.subtitle) {
@@ -809,17 +858,17 @@ function buildMinimal(options: RenderOptions): OgNode {
 				"div",
 				{
 					style: {
-						fontSize: subtitleSize,
-						fontFamily: options.fontFamily,
-						fontWeight: 400,
+						fontSize: `${subtitleSize}px`,
+						fontFamily: `'${options.fontFamily}'`,
+						fontWeight: "400",
 						color: options.muted,
-						lineHeight: 1.45,
+						lineHeight: "1.45",
 						maxWidth: `${Math.round(options.width * 0.72)}px`,
 						marginTop: "22px",
 						textAlign: "center",
 					},
 				},
-				options.subtitle,
+				text(options.subtitle),
 			),
 		);
 	}
@@ -829,16 +878,16 @@ function buildMinimal(options: RenderOptions): OgNode {
 				"div",
 				{
 					style: {
-						fontSize: 18,
-						fontFamily: options.fontFamily,
-						fontWeight: 700,
+						fontSize: "18px",
+						fontFamily: `'${options.fontFamily}'`,
+						fontWeight: "700",
 						letterSpacing: "0.24em",
 						textTransform: "uppercase",
 						color: options.accent,
 						marginTop: "30px",
 					},
 				},
-				options.domain,
+				text(options.domain),
 			),
 		);
 	}
@@ -847,15 +896,15 @@ function buildMinimal(options: RenderOptions): OgNode {
 		"div",
 		{
 			style: {
-				height: "100%",
-				width: "100%",
+				height: `${options.height}px`,
+				width: `${options.width}px`,
 				display: "flex",
 				flexDirection: "column",
 				alignItems: "center",
 				justifyContent: "center",
 				backgroundColor: options.background,
 				backgroundImage: backgroundImage(options),
-				fontFamily: options.fontFamily,
+				fontFamily: `'${options.fontFamily}'`,
 				padding: `${padding}px`,
 				boxSizing: "border-box",
 			},
@@ -864,7 +913,7 @@ function buildMinimal(options: RenderOptions): OgNode {
 	);
 }
 
-function buildEditorial(options: RenderOptions): OgNode {
+function buildEditorial(options: RenderOptions): string {
 	const padding = Math.max(56, Math.round(options.width * 0.06));
 	const logoSize = Math.round(options.width * 0.2);
 	const titleSize = fitFontSize(options.title, options.width * 0.07, 40, 104);
@@ -874,23 +923,23 @@ function buildEditorial(options: RenderOptions): OgNode {
 		18,
 		30,
 	);
-	const leftChildren: OgNode[] = [];
+	const leftChildren: string[] = [];
 	if (options.domain) {
 		leftChildren.push(
 			el(
 				"div",
 				{
 					style: {
-						fontSize: 18,
-						fontFamily: options.fontFamily,
-						fontWeight: 700,
+						fontSize: "18px",
+						fontFamily: `'${options.fontFamily}'`,
+						fontWeight: "700",
 						letterSpacing: "0.28em",
 						textTransform: "uppercase",
 						color: options.accent,
 						marginBottom: "26px",
 					},
 				},
-				options.domain,
+				text(options.domain),
 			),
 		);
 	}
@@ -899,17 +948,17 @@ function buildEditorial(options: RenderOptions): OgNode {
 			"div",
 			{
 				style: {
-					fontSize: titleSize,
-					fontFamily: options.fontFamily,
-					fontWeight: 700,
+					fontSize: `${titleSize}px`,
+					fontFamily: `'${options.fontFamily}'`,
+					fontWeight: "700",
 					color: options.text,
 					letterSpacing: "-0.03em",
-					lineHeight: 1.04,
+					lineHeight: "1.04",
 					maxWidth: `${Math.round(options.width * 0.52)}px`,
 					textShadow: "0 4px 18px rgba(0, 0, 0, 0.55)",
 				},
 			},
-			options.title,
+			text(options.title),
 		),
 	);
 	if (options.subtitle) {
@@ -918,16 +967,16 @@ function buildEditorial(options: RenderOptions): OgNode {
 				"div",
 				{
 					style: {
-						fontSize: subtitleSize,
-						fontFamily: options.fontFamily,
-						fontWeight: 400,
+						fontSize: `${subtitleSize}px`,
+						fontFamily: `'${options.fontFamily}'`,
+						fontWeight: "400",
 						color: options.muted,
-						lineHeight: 1.45,
+						lineHeight: "1.45",
 						maxWidth: `${Math.round(options.width * 0.5)}px`,
 						marginTop: "24px",
 					},
 				},
-				options.subtitle,
+				text(options.subtitle),
 			),
 		);
 	}
@@ -943,19 +992,35 @@ function buildEditorial(options: RenderOptions): OgNode {
 	);
 
 	const logo = logoImage(options, logoSize);
+	const logoWrapper = logo
+		? el(
+				"div",
+				{
+					style: {
+						display: "flex",
+						alignItems: "center",
+						justifyContent: "center",
+						marginLeft: "48px",
+						flexShrink: "0",
+					},
+				},
+				logo,
+			)
+		: "";
+
 	return el(
 		"div",
 		{
 			style: {
-				height: "100%",
-				width: "100%",
+				height: `${options.height}px`,
+				width: `${options.width}px`,
 				display: "flex",
 				flexDirection: "row",
 				alignItems: "center",
 				justifyContent: logo ? "space-between" : "flex-start",
 				backgroundColor: options.background,
 				backgroundImage: backgroundImage(options),
-				fontFamily: options.fontFamily,
+				fontFamily: `'${options.fontFamily}'`,
 				padding: `${padding}px`,
 				boxSizing: "border-box",
 			},
@@ -967,33 +1032,79 @@ function buildEditorial(options: RenderOptions): OgNode {
 					display: "flex",
 					flexDirection: "column",
 					justifyContent: "center",
-					flex: 1,
+					flex: "1",
 				},
 			},
 			...leftChildren,
 		),
-		logo
-			? el(
-					"div",
-					{
-						style: {
-							display: "flex",
-							alignItems: "center",
-							justifyContent: "center",
-							marginLeft: "48px",
-							flexShrink: 0,
-						},
-					},
-					logo,
-				)
-			: null,
+		logoWrapper,
 	);
 }
 
-function buildLayout(options: RenderOptions): OgNode {
+function buildLayout(options: RenderOptions): string {
 	if (options.template === "minimal") return buildMinimal(options);
 	if (options.template === "editorial") return buildEditorial(options);
 	return buildOrnate(options);
+}
+
+async function buildDocument(
+	options: RenderOptions,
+	fonts: FontResource[],
+): Promise<string> {
+	const fontFaces = fonts.map((font) => fontFaceCss(font)).join("\n");
+	return `<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<style>
+${fontFaces}
+		</style>
+	</head>
+	<body>
+${buildLayout(options)}
+	</body>
+</html>`;
+}
+
+async function renderPng(
+	options: RenderOptions,
+	fonts: FontResource[],
+): Promise<Uint8Array> {
+	const html = await buildDocument(options, fonts);
+	const view = new Bun.WebView({
+		width: options.width,
+		height: options.height,
+		headless: true,
+	});
+	try {
+		await view.navigate(`data:text/html,${encodeURIComponent(html)}`);
+		await view.evaluate(
+			`(async () => {
+				await document.fonts.ready;
+				await Promise.all(
+					Array.from(document.images).map(
+						(image) =>
+							new Promise((resolve, reject) => {
+								image.addEventListener("load", () => resolve(), { once: true });
+								image.addEventListener("error", () => reject(new Error("Failed to load logo image")), { once: true });
+							}),
+					),
+				);
+			})()`,
+		);
+		const screenshot = await view.screenshot({
+			encoding: "buffer",
+			format: "png",
+		});
+		const image = new Bun.Image(screenshot).resize(
+			options.width,
+			options.height,
+		);
+		const png = await image.png().bytes();
+		return png;
+	} finally {
+		view.close();
+	}
 }
 
 async function main() {
@@ -1007,28 +1118,11 @@ async function main() {
 	console.log(`Fetching Google Fonts (${renderOptions.fontFamily})...`);
 	const fonts = await loadFonts(renderOptions.fontFamily);
 
-	console.log(`Rendering ${renderOptions.template} layout via Satori...`);
-	const svg = await satori(buildLayout(renderOptions), {
-		width: renderOptions.width,
-		height: renderOptions.height,
-		fonts,
-	});
+	console.log(`Rendering ${renderOptions.template} layout via Bun.WebView...`);
+	const png = await renderPng(renderOptions, fonts);
 
-	let output: string | Uint8Array;
-	if (renderOptions.format === "svg") {
-		output = svg;
-	} else {
-		console.log("Rendering PNG via Resvg...");
-		const resvg = new Resvg(svg, {
-			fitTo: { mode: "width", value: renderOptions.width },
-		});
-		output = resvg.render().asPng();
-	}
-
-	await Bun.write(renderOptions.outputPath, output);
-	console.log(
-		`Generated OG ${renderOptions.format.toUpperCase()}: ${renderOptions.outputPath}`,
-	);
+	await Bun.write(renderOptions.outputPath, png);
+	console.log(`Generated OG image: ${renderOptions.outputPath}`);
 }
 
 main().catch((error) => {

@@ -3,7 +3,7 @@
 ![og](./docs/og.png)
 
 ```bash
-bun run gen-og "gen-og-img" \
+gen-og "gen-og-img" \
   --subtitle "Generate customizable Open Graph images with Bun, Bun.WebView, and Bun.Image" \
   --domain https://github.com/loclv/gen-og-img \
   --template editorial \
@@ -12,9 +12,15 @@ bun run gen-og "gen-og-img" \
 
 ![logo](./docs/logo.png)
 
-Generate customizable Open Graph images with Bun, Bun.WebView, and Bun.Image.
+Generate customizable Open Graph (OG), banner images with Bun, Bun.WebView, and Bun.Image.
 
 ![example](./public/example.png)
+
+## Problems
+
+- Manual OG, banner image generation is time-consuming and error-prone.
+- Existing tools are often complex or lack customization options.
+- Need a simple, fast, and customizable solution.
 
 ## Install
 
@@ -70,10 +76,10 @@ bun run index.ts --help
 
 ```bash
 # Default ornate OG image
-bun run gen-og
+gen-og
 
 # Minimal custom brand image
-bun run gen-og "Launch Day" \
+gen-og "Launch Day" \
   --template minimal \
   --accent "#7dd3fc" \
   --background "#0b1020" \
@@ -81,7 +87,7 @@ bun run gen-og "Launch Day" \
   -o public/og.png
 
 # Editorial layout with logo
-bun run gen-og "Big Announcement" \
+gen-og "Big Announcement" \
   --template editorial \
   --logo ./brand/logo.svg \
   --output og.png
@@ -96,3 +102,7 @@ The image is rendered by loading a generated HTML document into a headless `Bun.
 ```bash
 bun run typecheck
 ```
+
+## License
+
+MIT

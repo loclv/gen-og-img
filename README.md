@@ -2,10 +2,24 @@
 
 Generate customizable Open Graph images with Bun, Bun.WebView, and Bun.Image.
 
+![og](./docs/og.png)
+
 ## Install
 
 ```bash
-bun install
+bun add -g gen-og-img
+```
+
+Or with npm:
+
+```bash
+npm install -g gen-og-img
+```
+
+Or run once without installing:
+
+```bash
+npx gen-og-img
 ```
 
 ## Usage
@@ -41,6 +55,8 @@ bun run index.ts --help
 | `--output <path>` / `-o` | Output file. Use `.png`. Default: `public/og.png`. |
 
 ## Examples
+
+![example](./public/example.png)
 
 ```bash
 # Default ornate OG image

@@ -1,23 +1,22 @@
 #!/usr/bin/env bun
-import { parseArgs } from "node:util";
-import path from "node:path";
-import fs from "node:fs";
 import satori from "satori";
 import { Resvg } from "@resvg/resvg-js";
-import { createElement as h, type JSXElement, type JSXNode } from "satori/jsx";
+import {
+	createElement as h,
+	type FC,
+	type JSXElement,
+	type JSXNode,
+} from "satori/jsx";
 
-type OgNode = JSXElement<any, any>;
+type OgProps = Record<string, unknown>;
+type OgNode = JSXElement<OgProps, string | FC<OgProps>>;
 
 function el(
 	type: string,
 	props: Record<string, unknown>,
 	...children: unknown[]
 ): OgNode {
-	return h(
-		type,
-		props,
-		...(children as unknown as JSXNode[]),
-	) as unknown as OgNode;
+	return h(type, props, ...(children as unknown as JSXNode[]));
 }
 
 const DEFAULTS = {
@@ -44,8 +43,8 @@ type OutputFormat = "png" | "svg";
 
 interface CliOptions {
 	title: string;
-	subtitle?: string;
-	domain?: string;
+	subtitle: string | undefined;
+	domain: string | undefined;
 	template: Template;
 	fontFamily: string;
 	width: number;
@@ -56,13 +55,13 @@ interface CliOptions {
 	text: string;
 	muted: string;
 	output: string;
-	logoPath?: string;
+	logoPath: string | undefined;
 	noLogo: boolean;
 	showFrame: boolean;
 }
 
 interface RenderOptions extends CliOptions {
-	logoDataUri?: string;
+	logoDataUri: string | undefined;
 	outputPath: string;
 	format: OutputFormat;
 }
@@ -131,31 +130,114 @@ function parseSize(name: string, raw: string | undefined, fallback: number) {
 	return value;
 }
 
+const STRING_OPTIONS = new Set([
+	"title",
+	"subtitle",
+	"domain",
+	"template",
+	"font",
+	"width",
+	"height",
+	"accent",
+	"background",
+	"highlight",
+	"text",
+	"muted",
+	"logo",
+	"output",
+]);
+const BOOLEAN_OPTIONS = new Set(["no-logo", "no-frame", "help"]);
+const SHORT_OPTIONS: Record<string, string> = { o: "output", h: "help" };
+
+function parseArguments(argv: string[]) {
+	const values: Record<string, string | boolean> = {};
+	const positionals: string[] = [];
+	let optionsEnded = false;
+
+	for (let index = 0; index < argv.length; index += 1) {
+		const arg = argv[index] ?? "";
+		if (optionsEnded) {
+			positionals.push(arg);
+			continue;
+		}
+		if (arg === "--") {
+			optionsEnded = true;
+			continue;
+		}
+
+		if (arg.startsWith("--")) {
+			const body = arg.slice(2);
+			const equals = body.indexOf("=");
+			const name = equals === -1 ? body : body.slice(0, equals);
+			const inline = equals === -1 ? undefined : body.slice(equals + 1);
+
+			if (BOOLEAN_OPTIONS.has(name)) {
+				values[name] =
+					inline === undefined ||
+					!(inline === "false" || inline === "0" || inline === "no");
+				continue;
+			}
+			if (STRING_OPTIONS.has(name)) {
+				if (inline !== undefined) {
+					values[name] = inline;
+					continue;
+				}
+				const next = argv[index + 1];
+				if (next === undefined || next === "--" || next.startsWith("--")) {
+					fail(
+						`Option --${name} requires a value; use --${name}=<value> for values starting with '-'`,
+					);
+				}
+				values[name] = next;
+				index += 1;
+				continue;
+			}
+			fail(`Unknown option: --${name}`);
+		}
+
+		if (arg.startsWith("-") && arg !== "-") {
+			const body = arg.slice(1);
+			const equals = body.indexOf("=");
+			const flag = equals === -1 ? body : body.slice(0, equals);
+			const inline = equals === -1 ? undefined : body.slice(equals + 1);
+			const name = SHORT_OPTIONS[flag];
+			if (!name) fail(`Unknown option: -${flag}`);
+
+			if (BOOLEAN_OPTIONS.has(name)) {
+				values[name] =
+					inline === undefined ||
+					!(inline === "false" || inline === "0" || inline === "no");
+				continue;
+			}
+			if (STRING_OPTIONS.has(name)) {
+				if (inline !== undefined) {
+					values[name] = inline;
+					continue;
+				}
+				const next = argv[index + 1];
+				if (
+					next === undefined ||
+					next === "--" ||
+					(next.startsWith("-") && next !== "-")
+				) {
+					fail(
+						`Option -${flag} requires a value; use -${flag}=<value> for values starting with '-'`,
+					);
+				}
+				values[name] = next;
+				index += 1;
+				continue;
+			}
+		}
+
+		positionals.push(arg);
+	}
+
+	return { values, positionals };
+}
+
 function parseCli(argv: string[]) {
-	const { values, positionals } = parseArgs({
-		args: argv,
-		options: {
-			title: { type: "string" },
-			subtitle: { type: "string" },
-			domain: { type: "string" },
-			template: { type: "string" },
-			font: { type: "string" },
-			width: { type: "string" },
-			height: { type: "string" },
-			accent: { type: "string" },
-			background: { type: "string" },
-			highlight: { type: "string" },
-			text: { type: "string" },
-			muted: { type: "string" },
-			logo: { type: "string" },
-			"no-logo": { type: "boolean" },
-			"no-frame": { type: "boolean" },
-			output: { type: "string", short: "o" },
-			help: { type: "boolean", short: "h" },
-		},
-		strict: true,
-		allowPositionals: true,
-	});
+	const { values, positionals } = parseArguments(argv);
 
 	const template = stringOption(values, "template") ?? DEFAULTS.template;
 	if (!(TEMPLATES as readonly string[]).includes(template)) {
@@ -177,7 +259,7 @@ function parseCli(argv: string[]) {
 	const domainOption = stringOption(values, "domain");
 
 	return {
-		help: values.help === true,
+		help: values["help"] === true,
 		options: {
 			title,
 			subtitle:
@@ -233,15 +315,21 @@ async function fetchGoogleFontTTF(
 
 async function loadFonts(fontFamily: string) {
 	const weights = [400, 700] as const;
-	const buffers = await Promise.all(
-		weights.map((weight) => fetchGoogleFontTTF(fontFamily, weight)),
+	return await Promise.all(
+		weights.map(async (weight) => ({
+			name: fontFamily,
+			data: await fetchGoogleFontTTF(fontFamily, weight),
+			weight,
+			style: "normal" as const,
+		})),
 	);
-	return buffers.map((data, index) => ({
-		name: fontFamily,
-		data,
-		weight: weights[index],
-		style: "normal" as const,
-	}));
+}
+
+function extname(filePath: string): string {
+	const withoutQuery = filePath.split("?")[0] ?? filePath;
+	const base = withoutQuery.split(/[\\/]/).pop() ?? withoutQuery;
+	const dot = base.lastIndexOf(".");
+	return dot > 0 ? base.slice(dot) : "";
 }
 
 const LOGO_MIME_TYPES: Record<string, string> = {
@@ -281,7 +369,7 @@ async function loadLogo(
 			);
 		}
 		const contentType = response.headers.get("content-type") ?? "";
-		const extension = path.extname(new URL(logoPath).pathname);
+		const extension = extname(new URL(logoPath).pathname);
 		if (contentType.includes("svg") || extension.toLowerCase() === ".svg") {
 			svgText = await response.text();
 		} else {
@@ -289,12 +377,11 @@ async function loadLogo(
 			mimeType = contentType.split(";")[0] || logoMimeType(extension);
 		}
 	} else {
-		const resolvedPath = path.resolve(process.cwd(), logoPath);
-		const file = Bun.file(resolvedPath);
+		const file = Bun.file(logoPath);
 		if (!(await file.exists())) {
-			throw new Error(`Logo file not found: ${resolvedPath}`);
+			throw new Error(`Logo file not found: ${logoPath}`);
 		}
-		const extension = path.extname(resolvedPath);
+		const extension = extname(logoPath);
 		if (extension.toLowerCase() === ".svg") {
 			svgText = await file.text();
 		} else {
@@ -322,7 +409,7 @@ async function loadLogo(
 async function resolveRenderOptions(
 	options: CliOptions,
 ): Promise<RenderOptions> {
-	const defaultLogoPath = path.join(process.cwd(), DEFAULTS.logo);
+	const defaultLogoPath = DEFAULTS.logo;
 	const explicitLogo = options.noLogo ? undefined : options.logoPath;
 	const logoPath =
 		explicitLogo ??
@@ -335,20 +422,19 @@ async function resolveRenderOptions(
 	if (output.length === 0) fail("output cannot be empty");
 	if (output === "-")
 		fail("stdout output is not supported; provide a file path");
-	const extension = path.extname(output).toLowerCase();
+	const extension = extname(output).toLowerCase();
 	if (!extension) output += ".png";
 	else if (extension !== ".png" && extension !== ".svg") {
 		fail("output must use .png or .svg extension");
 	}
 
-	const outputPath = path.resolve(process.cwd(), output);
-	fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+	const outputPath = output;
 
 	return {
 		...options,
 		logoDataUri,
 		outputPath,
-		format: path.extname(outputPath).toLowerCase() === ".svg" ? "svg" : "png",
+		format: extname(outputPath).toLowerCase() === ".svg" ? "svg" : "png",
 	};
 }
 

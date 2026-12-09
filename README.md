@@ -20,7 +20,7 @@ Generate customizable Open Graph (OG), banner images with Bun, Bun.WebView, and 
 
 - Manual OG, banner image generation is time-consuming and error-prone.
 - Existing tools are often complex or lack customization options.
-- Need a simple, fast, and customizable solution.
+- Need a simple, fast, and customizable CLI tool for AI Agents.
 
 ## Install
 

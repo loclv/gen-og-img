@@ -50,6 +50,12 @@ Or run once without installing:
 npx gen-og-img
 ```
 
+## For AI Agents
+
+This repository includes [`SKILL.md`](./SKILL.md), an agent skill that explains how to use the CLI. It lists the options, the templates, the defaults, and the rules an agent must follow.
+
+To give the skill to an agent, copy or link `SKILL.md` into the agent's skills folder, or point the agent at this file. The skill covers the same commands as this README, so an agent can make an image without more instructions.
+
 ## Usage
 
 ```bash

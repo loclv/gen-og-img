@@ -1,6 +1,6 @@
 {
 	"name": "gen-og-img",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Generate customizable Open Graph images with Bun.WebView and Bun.Image.",
 	"type": "module",
 	"module": "index.ts",
@@ -9,7 +9,8 @@
 	},
 	"files": [
 		"index.ts",
-		"README.md"
+		"README.md",
+		"CHANGELOG.md"
 	],
 	"engines": {
 		"bun": ">=1.3.12"

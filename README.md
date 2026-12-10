@@ -7,12 +7,22 @@ gen-og "gen-og-img" \
   --subtitle "Generate customizable Open Graph images with Bun, Bun.WebView, and Bun.Image" \
   --domain https://github.com/loclv/gen-og-img \
   --template editorial \
-  --output logo.png
+  --output docs/logo.png
 ```
 
 ![logo](./docs/logo.png)
 
 Generate customizable Open Graph (OG), banner images with Bun, Bun.WebView, and Bun.Image.
+
+```bash
+# Minimal custom brand image
+gen-og "Launch Day" \
+  --template minimal \
+  --accent "#7dd3fc" \
+  --background "#0b1020" \
+  --domain example.com \
+  -o public/example.png
+```
 
 ![example](./public/example.png)
 
@@ -77,14 +87,6 @@ bun run index.ts --help
 ```bash
 # Default ornate OG image
 gen-og
-
-# Minimal custom brand image
-gen-og "Launch Day" \
-  --template minimal \
-  --accent "#7dd3fc" \
-  --background "#0b1020" \
-  --domain example.com \
-  -o public/og.png
 
 # Editorial layout with logo
 gen-og "Big Announcement" \

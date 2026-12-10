@@ -1057,6 +1057,8 @@ async function buildDocument(
 	<head>
 		<meta charset="utf-8" />
 		<style>
+html, body { margin: 0; padding: 0; }
+body { background: ${options.background}; }
 ${fontFaces}
 		</style>
 	</head>
@@ -1085,6 +1087,7 @@ async function renderPng(
 					Array.from(document.images).map(
 						(image) =>
 							new Promise((resolve, reject) => {
+								if (image.complete) return resolve();
 								image.addEventListener("load", () => resolve(), { once: true });
 								image.addEventListener("error", () => reject(new Error("Failed to load logo image")), { once: true });
 							}),

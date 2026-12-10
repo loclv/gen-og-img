@@ -292,8 +292,8 @@ export function parseCli(argv: string[]): ParsedCli {
 			: (formatFromExtension(outputOption) ?? DEFAULTS.format);
 
 	return {
-		help: values.help === true,
-		version: values.version === true,
+		help: booleanOption(values, "help"),
+		version: booleanOption(values, "version"),
 		options: {
 			title,
 			subtitle:

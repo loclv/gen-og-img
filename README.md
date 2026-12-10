@@ -81,6 +81,7 @@ bun run index.ts --help
 | `--no-logo` | Do not render a logo. |
 | `--no-frame` | Disable ornate frame/corners. |
 | `--output <path>` / `-o` | Output file. Use `.png`. Default: `public/og.png`. |
+| `-v`, `--version` | Print the CLI version. |
 
 ## Examples
 

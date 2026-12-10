@@ -1,6 +1,6 @@
 import { fail } from "./cli.ts";
 import { extname, loadLogo } from "./logo.ts";
-import { DEFAULTS } from "./types.ts";
+import { DEFAULTS, FORMAT_EXTENSIONS } from "./types.ts";
 import type { CliOptions, RenderOptions } from "./types.ts";
 
 export async function resolveRenderOptions(
@@ -17,12 +17,20 @@ export async function resolveRenderOptions(
 
 	let output = options.output.trim();
 	if (output.length === 0) fail("output cannot be empty");
-	if (output === "-")
-		fail("stdout output is not supported; provide a file path");
+
+	const stdout = options.stdout || output === "-";
+	if (stdout) {
+		return { ...options, logoDataUri, outputPath: "-", stdout: true };
+	}
+
 	const extension = extname(output).toLowerCase();
-	if (extension === "") output += ".png";
-	if (extname(output).toLowerCase() !== ".png") {
-		fail("output must use the .png extension");
+	const allowed = FORMAT_EXTENSIONS[options.format];
+	if (extension === "") {
+		output += allowed[0] ?? ".png";
+	} else if (!allowed.includes(extension)) {
+		fail(
+			`output must use ${allowed.join(" or ")} for --format ${options.format}; got "${output}"`,
+		);
 	}
 
 	const outputPath = output;

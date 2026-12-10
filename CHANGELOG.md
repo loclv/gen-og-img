@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `--align left|center` for the `ornate` and `minimal` templates. Default: `center`.
+- `--logo-width <px>` to set the logo size. Default: set by the template.
+- `--format png|jpeg|webp` to choose the image type. Default: `png`, or the format of the output extension.
+- `--stdout` and `-o -` to write the image to stdout for pipes. Log lines go to stderr in that case.
+- `--timeout <ms>` to stop a slow render. Default: 30000. A timeout exits with a clear message.
+- `--font-file <path>` to use a local TTF, OTF, WOFF, or WOFF2 font and skip the network.
+- Font cache in the user cache folder (override with `GEN_OG_CACHE_DIR`), so later runs reuse downloaded fonts.
+- Color check for `--accent`, `--background`, `--highlight`, `--text` and `--muted`. Hex, `rgb()`, `hsl()`, and CSS color names are accepted.
+
+### Changed
+
+- Font downloads use an 8 s timeout and fail with one clear message that names `--font-file`.
+- An unknown Google Font family reports the family name and links to fonts.google.com, instead of `No font found for X 400`.
+
 ## [0.2.0] - 2026-12-10
 
 ### Added

@@ -1,5 +1,12 @@
-import { DEFAULTS, TEMPLATES } from "./types.ts";
-import type { CliOptions, Template } from "./types.ts";
+import { isValidColor } from "./style.ts";
+import {
+	ALIGNMENTS,
+	DEFAULTS,
+	FORMAT_EXTENSIONS,
+	IMAGE_FORMATS,
+	TEMPLATES,
+} from "./types.ts";
+import type { Align, CliOptions, ImageFormat, Template } from "./types.ts";
 
 export function usage(): string {
 	return `gen-og-img — generate customizable Open Graph images
@@ -13,7 +20,10 @@ Options:
   --subtitle <text>       Supporting text below the title
   --domain <text>         Domain or label shown in the image
   --template <name>       Template: ${TEMPLATES.join(", ")} (default: ${DEFAULTS.template})
+  --align <side>          Text side: ${ALIGNMENTS.join(", ")} (default: ${DEFAULTS.align})
   --font <name>           Google Font family (default: ${DEFAULTS.font})
+  --font-file <path>      Local font file (TTF, OTF, WOFF, WOFF2); skips Google Fonts
+  --timeout <ms>          Stop rendering after this time (default: ${DEFAULTS.timeout})
   --width <px>            Image width (default: ${DEFAULTS.width})
   --height <px>           Image height (default: ${DEFAULTS.height})
   --accent <color>        Accent color (default: ${DEFAULTS.accent})
@@ -22,16 +32,21 @@ Options:
   --text <color>          Title color (default: ${DEFAULTS.text})
   --muted <color>         Subtitle color (default: ${DEFAULTS.muted})
   --logo <path|url>       Logo image (SVG, PNG, JPG, WEBP, GIF, AVIF)
+  --logo-width <px>       Logo width in pixels (default: set by the template)
   --no-logo               Do not render a logo
   --no-frame              Disable ornate frame/corners
-  --output <path>         Output file: .png (default: ${DEFAULTS.output})
+  --format <name>         Image format: ${IMAGE_FORMATS.join(", ")} (default: ${DEFAULTS.format})
+  --output <path>         Output file (default: ${DEFAULTS.output})
+  --stdout                Write the image to stdout; same as --output -
   -h, --help              Show this help
   -v, --version           Show version
 
 Examples:
   bun run index.ts "Launch Day" --subtitle "Now live" --domain example.com
   gen-og --template minimal --accent "#7dd3fc" --background "#0b1020" -o public/og.png
-  gen-og --template editorial --logo ./brand/logo.svg --output og.png`;
+  gen-og --template editorial --logo ./brand/logo.svg --output og.png
+  gen-og "Preview" --format webp -o preview.webp
+  gen-og "Pipe" --stdout > og.png`;
 }
 
 export function fail(message: string): never {
@@ -57,6 +72,62 @@ function emptyToUndefined(value: string | undefined): string | undefined {
 	return trimmed.length > 0 ? trimmed : undefined;
 }
 
+function colorOption(
+	values: Record<string, unknown>,
+	key: string,
+	fallback: string,
+): string {
+	const value = (stringOption(values, key) ?? fallback).trim();
+	if (!isValidColor(value)) {
+		fail(
+			`${key} must be a hex value, rgb(), hsl(), or a CSS color name; got "${value}"`,
+		);
+	}
+	return value;
+}
+
+function parseAlign(raw: string): Align {
+	if (!(ALIGNMENTS as readonly string[]).includes(raw)) {
+		fail(`align must be one of: ${ALIGNMENTS.join(", ")}`);
+	}
+	return raw as Align;
+}
+
+function parseFormat(raw: string): ImageFormat {
+	if (!(IMAGE_FORMATS as readonly string[]).includes(raw)) {
+		fail(`format must be one of: ${IMAGE_FORMATS.join(", ")}`);
+	}
+	return raw as ImageFormat;
+}
+
+/** Pick the format from a file extension, or undefined when it is unknown. */
+function formatFromExtension(path: string): ImageFormat | undefined {
+	const lower = path.toLowerCase();
+	return IMAGE_FORMATS.find((format) =>
+		FORMAT_EXTENSIONS[format].some((extension) =>
+			lower.endsWith(extension),
+		),
+	);
+}
+
+function parseTimeout(raw: string | undefined, fallback: number): number {
+	if (raw === undefined) return fallback;
+	const value = Number(raw);
+	if (!Number.isInteger(value) || value < 1000 || value > 600_000) {
+		fail("timeout must be an integer between 1000 and 600000 ms");
+	}
+	return value;
+}
+
+function parseLogoWidth(raw: string | undefined): number | undefined {
+	if (raw === undefined) return undefined;
+	const value = Number(raw);
+	if (!Number.isInteger(value) || value < 10 || value > 2000) {
+		fail("logo-width must be an integer between 10 and 2000");
+	}
+	return value;
+}
+
 function parseSize(name: string, raw: string | undefined, fallback: number) {
 	if (raw === undefined) return fallback;
 	const value = Number(raw);
@@ -71,7 +142,11 @@ const STRING_OPTIONS = new Set([
 	"subtitle",
 	"domain",
 	"template",
+	"align",
 	"font",
+	"font-file",
+	"timeout",
+	"format",
 	"width",
 	"height",
 	"accent",
@@ -80,9 +155,16 @@ const STRING_OPTIONS = new Set([
 	"text",
 	"muted",
 	"logo",
+	"logo-width",
 	"output",
 ]);
-const BOOLEAN_OPTIONS = new Set(["no-logo", "no-frame", "help", "version"]);
+const BOOLEAN_OPTIONS = new Set([
+	"no-logo",
+	"no-frame",
+	"stdout",
+	"help",
+	"version",
+]);
 const SHORT_OPTIONS: Record<string, string> = {
 	o: "output",
 	h: "help",
@@ -204,6 +286,13 @@ export function parseCli(argv: string[]): ParsedCli {
 	const subtitleOption = stringOption(values, "subtitle");
 	const domainOption = stringOption(values, "domain");
 
+	const outputOption = stringOption(values, "output") ?? DEFAULTS.output;
+	const formatOption = stringOption(values, "format");
+	const format =
+		formatOption !== undefined
+			? parseFormat(formatOption)
+			: (formatFromExtension(outputOption) ?? DEFAULTS.format);
+
 	return {
 		help: values["help"] === true,
 		version: values["version"] === true,
@@ -218,20 +307,29 @@ export function parseCli(argv: string[]): ParsedCli {
 					? DEFAULTS.domain
 					: emptyToUndefined(domainOption),
 			template: template as Template,
+			align: parseAlign(stringOption(values, "align") ?? DEFAULTS.align),
 			fontFamily,
+			fontFile: emptyToUndefined(stringOption(values, "font-file")),
+			timeoutMs: parseTimeout(
+				stringOption(values, "timeout"),
+				DEFAULTS.timeout,
+			),
 			width: parseSize("width", stringOption(values, "width"), DEFAULTS.width),
 			height: parseSize(
 				"height",
 				stringOption(values, "height"),
 				DEFAULTS.height,
 			),
-			accent: stringOption(values, "accent") ?? DEFAULTS.accent,
-			background: stringOption(values, "background") ?? DEFAULTS.background,
-			highlight: stringOption(values, "highlight") ?? DEFAULTS.highlight,
-			text: stringOption(values, "text") ?? DEFAULTS.text,
-			muted: stringOption(values, "muted") ?? DEFAULTS.muted,
-			output: stringOption(values, "output") ?? DEFAULTS.output,
+			accent: colorOption(values, "accent", DEFAULTS.accent),
+			background: colorOption(values, "background", DEFAULTS.background),
+			highlight: colorOption(values, "highlight", DEFAULTS.highlight),
+			text: colorOption(values, "text", DEFAULTS.text),
+			muted: colorOption(values, "muted", DEFAULTS.muted),
+			format,
+			stdout: booleanOption(values, "stdout") || outputOption === "-",
+			output: outputOption,
 			logoPath: emptyToUndefined(stringOption(values, "logo")),
+			logoWidth: parseLogoWidth(stringOption(values, "logo-width")),
 			noLogo: booleanOption(values, "no-logo"),
 			showFrame: !booleanOption(values, "no-frame"),
 		} satisfies CliOptions,

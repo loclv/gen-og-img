@@ -5,7 +5,7 @@ description: Generate Open Graph (OG) and banner images (PNG) from a title with 
 
 # gen-og-img
 
-Use the `gen-og` CLI to make one PNG image from text. It renders HTML in a headless `Bun.WebView` and saves a screenshot.
+Use the `gen-og` CLI to make one image (PNG, JPEG, or WebP) from text. It renders HTML in a headless `Bun.WebView` and saves a screenshot.
 
 ## Requirements
 
@@ -37,16 +37,22 @@ Then check the exit code and the log line `Generated OG image: <path>`.
 | `--subtitle` | a default sentence | Pass `--subtitle ""` to remove it. |
 | `--domain` | `pages.dev` | Short label or URL. Pass `""` to remove it. |
 | `--template` | `ornate` | `ornate`, `minimal`, or `editorial`. Other values fail. |
+| `--align` | `center` | `left` or `center`. `ornate` and `minimal` only. `editorial` always uses left. |
 | `--font` | `Montserrat` | Any Google Font family name. |
+| `--font-file <path>` | | Local TTF, OTF, WOFF, or WOFF2 file. Skips Google Fonts, so it works offline. |
+| `--timeout <ms>` | `30000` | Stop rendering after this time. Integer from 1000 to 600000. |
 | `--width` / `--height` | `1200` / `630` | Integer from 100 to 5000. |
 | `--accent` | `#dfb77c` | Accent color, usually a hex value. |
 | `--background` | `#090f1d` | Background color. |
 | `--highlight` | `#182642` | Ornate radial highlight. |
 | `--text` / `--muted` | `#ffffff` / `#f6ede3` | Title and subtitle colors. |
 | `--logo <path\|url>` | auto | SVG, PNG, JPG, WEBP, GIF, AVIF, or an `http(s)` URL. |
+| `--logo-width <px>` | template | Logo width in pixels, 10 to 2000. The logo stays square. |
 | `--no-logo` | off | Turn the logo off. |
 | `--no-frame` | off | Remove the ornate frame and corners. |
-| `--output`, `-o` | `public/og.png` | Must be `.png`. `.png` is added when there is no extension. |
+| `--format` | `png` | `png`, `jpeg`, or `webp`. Without it, the output extension picks the format. |
+| `--output`, `-o` | `public/og.png` | The extension must fit the format: `.png`, `.jpg`, `.jpeg`, or `.webp`. The extension is added when there is none. |
+| `--stdout` | off | Write the image to stdout. Same as `-o -`. |
 | `-h`, `--help` | | Print usage. |
 | `-v`, `--version` | | Print the version. |
 
@@ -58,10 +64,15 @@ Then check the exit code and the log line `Generated OG image: <path>`.
 
 ## Rules
 
-- Output is a PNG file only. `-o -` (stdout) fails.
+- Output is PNG by default. Use `--format webp` for smaller files.
+- The output extension must match the format, for example `--format webp -o og.webp`.
+- With `--stdout` or `-o -`, the image goes to stdout and all log lines go to stderr. Redirect the output to a file, for example `gen-og "Title" --stdout > og.png`.
 - The output folder is created when it does not exist.
 - A logo at `public/logo/SVG/2.svg` is used automatically if the file exists. Add `--no-logo` to stop this, or `--logo <path>` to use another file.
 - An SVG logo gets recolored: the fill `#203555` in class `.st0` becomes the `--accent` color.
+- `--align left` puts the text and logo on the left in `ornate` and `minimal`. Keep `center` for a balanced look.
+- A color that is not hex, `rgb()`, `hsl()`, or a CSS color name stops the CLI with exit code 1.
+- Fonts are cached in the user cache folder. Set `GEN_OG_CACHE_DIR` to change that folder. Use `--font-file` to work offline.
 - Option values that start with `-` must use the `=` form, for example `--title=-draft`.
 - On error the CLI writes `gen-og-img: <reason>` and the usage text to stderr and exits with code 1.
 
@@ -87,6 +98,16 @@ gen-og "Ship notes" --template editorial \
 # Square image, no frame, other font
 gen-og "Weekly notes" --width 1080 --height 1080 \
   --template ornate --no-frame --font "Inter" -o public/square.png
+
+# Small WebP preview
+gen-og "Preview" --format webp -o public/preview.webp
+
+# Image to a pipe, logs to the terminal
+gen-og "Preview" --stdout > public/preview.png
+
+# Left aligned text with a smaller logo
+gen-og "Changelog" --template minimal --align left \
+  --logo ./brand/logo.svg --logo-width 96 -o public/changelog.png
 ```
 
 ## Check the result
@@ -95,4 +116,4 @@ gen-og "Weekly notes" --width 1080 --height 1080 \
 test -f public/og.png && file public/og.png
 ```
 
-`file` must report a PNG image with the width and height you asked for.
+`file` must report the image type you asked for, with the width and height you asked for.

@@ -2,7 +2,7 @@
 import { parseCli, usage } from "./src/cli.ts";
 import { loadFonts } from "./src/fonts.ts";
 import { resolveRenderOptions } from "./src/options.ts";
-import { renderPng } from "./src/render.ts";
+import { renderImage } from "./src/render.ts";
 
 async function printVersion(): Promise<void> {
 	const pkg = (await Bun.file(
@@ -23,17 +23,33 @@ async function main() {
 	}
 
 	const renderOptions = await resolveRenderOptions(options);
-	console.log(`Fetching Google Fonts (${renderOptions.fontFamily})...`);
-	const fonts = await loadFonts(renderOptions.fontFamily);
+	// Keep stdout clean when the image goes to stdout.
+	const log = renderOptions.stdout ? console.error : console.log;
 
-	console.log(`Rendering ${renderOptions.template} layout via Bun.WebView...`);
-	const png = await renderPng(renderOptions, fonts);
+	if (renderOptions.fontFile) {
+		log(`Loading font file (${renderOptions.fontFile})...`);
+	} else {
+		log(`Fetching Google Fonts (${renderOptions.fontFamily})...`);
+	}
+	const fonts = await loadFonts(renderOptions.fontFamily, {
+		fontFile: renderOptions.fontFile,
+	});
 
-	await Bun.write(renderOptions.outputPath, png);
+	log(`Rendering ${renderOptions.template} layout via Bun.WebView...`);
+	const image = await renderImage(renderOptions, fonts);
+
+	if (renderOptions.stdout) {
+		await Bun.write(Bun.stdout, image);
+		log(`Wrote ${image.length} bytes (${renderOptions.format}) to stdout`);
+		return;
+	}
+
+	await Bun.write(renderOptions.outputPath, image);
 	console.log(`Generated OG image: ${renderOptions.outputPath}`);
 }
 
-main().catch((error) => {
-	console.error("Error generating OG image:", error);
+main().catch((error: unknown) => {
+	const message = error instanceof Error ? error.message : String(error);
+	console.error(`Error generating OG image: ${message}`);
 	process.exit(1);
 });

@@ -76,6 +76,11 @@ function divider(options: RenderOptions, width: number): string {
 	);
 }
 
+/** Horizontal placement for the stacked templates. */
+function alignBox(options: RenderOptions): "flex-start" | "center" {
+	return options.align === "left" ? "flex-start" : "center";
+}
+
 function logoImage(
 	options: RenderOptions,
 	size: number,
@@ -103,7 +108,7 @@ function buildOrnate(options: RenderOptions): string {
 	const frameOffset = Math.max(18, Math.round(options.width * 0.02));
 	const innerOffset = frameOffset + 10;
 	const cornerOffset = Math.max(12, frameOffset - 4);
-	const logoSize = Math.round(options.width * 0.19);
+	const logoSize = options.logoWidth ?? Math.round(options.width * 0.19);
 	const titleSize = fitFontSize(options.title, options.width * 0.04, 30, 64);
 	const subtitleSize = fitFontSize(
 		options.subtitle ?? "",
@@ -238,9 +243,9 @@ function buildOrnate(options: RenderOptions): string {
 			style: {
 				display: "flex",
 				flexDirection: "column",
-				alignItems: "center",
+				alignItems: alignBox(options),
 				justifyContent: "center",
-				textAlign: "center",
+				textAlign: options.align,
 				maxWidth: `${Math.round(options.width * 0.82)}px`,
 			},
 		},
@@ -255,7 +260,7 @@ function buildOrnate(options: RenderOptions): string {
 				width: `${options.width}px`,
 				display: "flex",
 				flexDirection: "column",
-				alignItems: "center",
+				alignItems: alignBox(options),
 				justifyContent: "center",
 				backgroundColor: options.background,
 				backgroundImage: backgroundImage(options),
@@ -272,7 +277,7 @@ function buildOrnate(options: RenderOptions): string {
 
 function buildMinimal(options: RenderOptions): string {
 	const padding = Math.max(48, Math.round(options.width * 0.05));
-	const logoSize = Math.round(options.width * 0.12);
+	const logoSize = options.logoWidth ?? Math.round(options.width * 0.12);
 	const titleSize = fitFontSize(options.title, options.width * 0.058, 36, 84);
 	const subtitleSize = fitFontSize(
 		options.subtitle ?? "",
@@ -303,7 +308,7 @@ function buildMinimal(options: RenderOptions): string {
 					color: options.text,
 					letterSpacing: "-0.02em",
 					lineHeight: "1.08",
-					textAlign: "center",
+					textAlign: options.align,
 				},
 			},
 			text(options.title),
@@ -322,7 +327,7 @@ function buildMinimal(options: RenderOptions): string {
 						lineHeight: "1.45",
 						maxWidth: `${Math.round(options.width * 0.72)}px`,
 						marginTop: "22px",
-						textAlign: "center",
+						textAlign: options.align,
 					},
 				},
 				text(options.subtitle),
@@ -357,7 +362,7 @@ function buildMinimal(options: RenderOptions): string {
 				width: `${options.width}px`,
 				display: "flex",
 				flexDirection: "column",
-				alignItems: "center",
+				alignItems: alignBox(options),
 				justifyContent: "center",
 				backgroundColor: options.background,
 				backgroundImage: backgroundImage(options),
@@ -372,7 +377,7 @@ function buildMinimal(options: RenderOptions): string {
 
 function buildEditorial(options: RenderOptions): string {
 	const padding = Math.max(56, Math.round(options.width * 0.06));
-	const logoSize = Math.round(options.width * 0.2);
+	const logoSize = options.logoWidth ?? Math.round(options.width * 0.2);
 	const titleSize = fitFontSize(options.title, options.width * 0.07, 40, 104);
 	const subtitleSize = fitFontSize(
 		options.subtitle ?? "",

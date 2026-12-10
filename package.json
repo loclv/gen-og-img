@@ -25,5 +25,6 @@
 	"peerDependencies": {
 		"typescript": "^7"
 	},
-	"license": "MIT"
+	"license": "MIT",
+	"keywords": ["cli", "og", "banner", "image", "bun"]
 }

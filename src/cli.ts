@@ -1,4 +1,5 @@
 import { isValidColor } from "./style.ts";
+import type { Align, CliOptions, ImageFormat, Template } from "./types.ts";
 import {
 	ALIGNMENTS,
 	DEFAULTS,
@@ -6,47 +7,46 @@ import {
 	IMAGE_FORMATS,
 	TEMPLATES,
 } from "./types.ts";
-import type { Align, CliOptions, ImageFormat, Template } from "./types.ts";
 
 export function usage(): string {
 	return `gen-og-img — generate customizable Open Graph images
 
 Usage:
-  bun run index.ts [title...] [options]
-  gen-og [title...] [options]
+- bun run index.ts [title...] [options]
+- gen-og [title...] [options]
 
 Options:
-  --title <text>          OG title (default: "${DEFAULTS.title}")
-  --subtitle <text>       Supporting text below the title
-  --domain <text>         Domain or label shown in the image
-  --template <name>       Template: ${TEMPLATES.join(", ")} (default: ${DEFAULTS.template})
-  --align <side>          Text side: ${ALIGNMENTS.join(", ")} (default: ${DEFAULTS.align})
-  --font <name>           Google Font family (default: ${DEFAULTS.font})
-  --font-file <path>      Local font file (TTF, OTF, WOFF, WOFF2); skips Google Fonts
-  --timeout <ms>          Stop rendering after this time (default: ${DEFAULTS.timeout})
-  --width <px>            Image width (default: ${DEFAULTS.width})
-  --height <px>           Image height (default: ${DEFAULTS.height})
-  --accent <color>        Accent color (default: ${DEFAULTS.accent})
-  --background <color>    Background color (default: ${DEFAULTS.background})
-  --highlight <color>     Ornate radial highlight (default: ${DEFAULTS.highlight})
-  --text <color>          Title color (default: ${DEFAULTS.text})
-  --muted <color>         Subtitle color (default: ${DEFAULTS.muted})
-  --logo <path|url>       Logo image (SVG, PNG, JPG, WEBP, GIF, AVIF)
-  --logo-width <px>       Logo width in pixels (default: set by the template)
-  --no-logo               Do not render a logo
-  --no-frame              Disable ornate frame/corners
-  --format <name>         Image format: ${IMAGE_FORMATS.join(", ")} (default: ${DEFAULTS.format})
-  --output <path>         Output file (default: ${DEFAULTS.output})
-  --stdout                Write the image to stdout; same as --output -
-  -h, --help              Show this help
-  -v, --version           Show version
+--title <text>: OG title (default: "${DEFAULTS.title}")
+--subtitle <text>: Supporting text below the title
+--domain <text>: Domain or label shown in the image
+--template <name>: Template: ${TEMPLATES.join(", ")} (default: ${DEFAULTS.template})
+--align <side>: Text side: ${ALIGNMENTS.join(", ")} (default: ${DEFAULTS.align})
+--font <name>: Google Font family (default: ${DEFAULTS.font})
+--font-file <path>: Local font file (TTF, OTF, WOFF, WOFF2); skips Google Fonts
+--timeout <ms>: Stop rendering after this time (default: ${DEFAULTS.timeout})
+--width <px>: Image width (default: ${DEFAULTS.width})
+--height <px>: Image height (default: ${DEFAULTS.height})
+--accent <color>: Accent color (default: ${DEFAULTS.accent})
+--background <color>: Background color (default: ${DEFAULTS.background})
+--highlight <color>: Ornate radial highlight (default: ${DEFAULTS.highlight})
+--text <color>: Title color (default: ${DEFAULTS.text})
+--muted <color>: Subtitle color (default: ${DEFAULTS.muted})
+--logo <path|url>: Logo image (SVG, PNG, JPG, WEBP, GIF, AVIF)
+--logo-width <px>: Logo width in pixels (default: set by the template)
+--no-logo: Do not render a logo
+--no-frame: Disable ornate frame/corners
+--format <name>: Image format: ${IMAGE_FORMATS.join(", ")} (default: ${DEFAULTS.format})
+--output <path>: Output file (default: ${DEFAULTS.output})
+--stdout: Write the image to stdout; same as --output -
+-h, --help: Show this help
+-v, --version: Show version
 
 Examples:
-  bun run index.ts "Launch Day" --subtitle "Now live" --domain example.com
-  gen-og --template minimal --accent "#7dd3fc" --background "#0b1020" -o public/og.png
-  gen-og --template editorial --logo ./brand/logo.svg --output og.png
-  gen-og "Preview" --format webp -o preview.webp
-  gen-og "Pipe" --stdout > og.png`;
+bun run index.ts "Launch Day" --subtitle "Now live" --domain example.com
+gen-og --template minimal --accent "#7dd3fc" --background "#0b1020" -o public/og.png
+gen-og --template editorial --logo ./brand/logo.svg --output og.png
+gen-og "Preview" --format webp -o preview.webp
+gen-og "Pipe" --stdout > og.png`;
 }
 
 export function fail(message: string): never {
@@ -104,9 +104,7 @@ function parseFormat(raw: string): ImageFormat {
 function formatFromExtension(path: string): ImageFormat | undefined {
 	const lower = path.toLowerCase();
 	return IMAGE_FORMATS.find((format) =>
-		FORMAT_EXTENSIONS[format].some((extension) =>
-			lower.endsWith(extension),
-		),
+		FORMAT_EXTENSIONS[format].some((extension) => lower.endsWith(extension)),
 	);
 }
 
@@ -294,8 +292,8 @@ export function parseCli(argv: string[]): ParsedCli {
 			: (formatFromExtension(outputOption) ?? DEFAULTS.format);
 
 	return {
-		help: values["help"] === true,
-		version: values["version"] === true,
+		help: values.help === true,
+		version: values.version === true,
 		options: {
 			title,
 			subtitle:

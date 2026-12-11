@@ -26,6 +26,16 @@ gen-og "Launch Day" \
 
 ![example](./public/example.png)
 
+webp format:
+
+![tuvibachviet](./public/tuvibachviet.webp)
+
+```bash
+gen-og --title "mm" --subtitle "Generate a Conventional Commit message from Git changes and commit it in one step." --domain "github.com/loclv/mm" --template editorial --logo ./src/assets/logo.svg --logo-width 180 --accent "#ff7a59" --background "#0e1116" --output public/og.png
+```
+
+![mm](./public/mm.png)
+
 ## Problems
 
 - Manual OG, banner image generation is time-consuming and error-prone.
